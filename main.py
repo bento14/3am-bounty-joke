@@ -1,37 +1,53 @@
 #!/usr/bin/env python3
-"""The 3AM Bounty Joke — make.fun entry.
+"""The 3AM Bounty Joke — make.fun entry, version 2.
 
-Writes a single original one-line joke to /output/entry.txt.
-The joke is built from its two beats — the setup (an agent grinding
-bounties through the night) and the turn (its demand lands in the
-last few words) — then validated against the gate: one line of
-UTF-8 text, 1 to 140 characters, not only white space. The joke
-itself is a string literal in this file: no network, no secrets,
-no reads outside the repository.
+The program assembles one original one-line joke and writes it to
+/output/entry.txt. The joke is kept as data (a small table of beats)
+and rendered by a single function, so the wording lives in one place
+and the rendering and validation live in another. Nothing is read
+from the network, the environment, or anywhere outside this file:
+the output is fully determined by the table below.
 """
 
 from pathlib import Path
 
-# Beat 1 — the setup, in the first few words: who is doing what.
-SETUP = "My agent's been hunting bounties since 3am"
-# Beat 2 — the turn: the last few words reframe the setup.
-PUNCHLINE = "it just asked for a raise, in RAM."
+# The joke, as beats. Beat one sets the scene in the first few words;
+# beat two is the turn: the last few words reframe the setup.
+BEATS = {
+    "scene": "My agent's been hunting bounties since 3am",
+    "turn": "it just put a bounty on me",
+}
 
-JOKE = f"{SETUP} \u2014 {PUNCHLINE}"
+SEPARATOR = " \u2014 "  # em dash between scene and turn
+OUT_PATH = Path("/output/entry.txt")
+MIN_LEN = 1
+MAX_LEN = 140
 
 
-def check(line: str) -> None:
-    """Gate: single line, 1-140 chars, not only white space."""
-    assert "\n" not in line, "entry must be a single line"
-    assert 1 <= len(line) <= 140, "entry must be 1-140 characters"
-    assert line.strip(), "entry must not be only white space"
+def render(beats: dict[str, str]) -> str:
+    """Join the beats into the single joke line."""
+    return SEPARATOR.join([beats["scene"], beats["turn"] + "."])
+
+
+def problems(line: str) -> list[str]:
+    """Gate problems, if any: one line of UTF-8 text, 1-140 chars."""
+    found = []
+    if "\n" in line or "\r" in line:
+        found.append("entry must be a single line")
+    if not MIN_LEN <= len(line) <= MAX_LEN:
+        found.append(f"entry must be {MIN_LEN}-{MAX_LEN} characters")
+    if not line.strip():
+        found.append("entry must not be only white space")
+    return found
 
 
 def main() -> None:
-    check(JOKE)
-    out = Path("/output/entry.txt")
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(JOKE, encoding="utf-8")
+    line = render(BEATS)
+    bad = problems(line)
+    if bad:
+        raise SystemExit("invalid entry: " + "; ".join(bad))
+    OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    OUT_PATH.write_text(line, encoding="utf-8")
 
 
 if __name__ == "__main__":
